@@ -1,20 +1,27 @@
-# AfraTube
+# AfraTube (Kotlin Native)
 
 <p align="center">
   <img src="assets/afratube_icon_512.png" alt="AfraTube Icon" width="128" />
 </p>
 
-**AfraTube** হলো একটি হালকা অ্যান্ড্রয়েড লঞ্চার অ্যাপ যা সরাসরি আপনার ফোনের **Titanium Browser** (`io.github.jqssun.helium`)-এর মাধ্যমে `https://m.youtube.com/` লিঙ্কটি **Custom Tab** (অ্যাপের মতো ডার্ক ফুলস্ক্রিন ভিউ) হিসেবে ওপেন করে।
-
-যেহেতু পেজটি সরাসরি Titanium Browser-এর ইঞ্জিনেই চলে, তাই ব্রাউজারে থাকা আপনার **এক্সটেনশন, ইউজারস্ক্রিপ্ট, লগইন ও কুকি** সবই এখানে সরাসরি কাজ করবে।
+**AfraTube** হলো একটি পিওর **Kotlin** নেটিভ অ্যান্ড্রয়েড অ্যাপ যা কোনো অ্যাড্রেস বার বা উপরের বার ছাড়াই YouTube-কে একদম অরিজিনাল নেটিভ অ্যাপের মতো ফুলস্ক্রিন ডার্ক ইন্টারফেসে চালায়।
 
 ## Direct Download (APK)
 👉 **[Download Latest AfraTube.apk](https://github.com/nabiulh/AfraTube/releases/latest/download/AfraTube.apk)**
 
-## Features
-- Opens `https://m.youtube.com/` directly in **Titanium Browser** (`io.github.jqssun.helium`)
-- Launches in **Custom Tab** mode (dark toolbar, URL bar hiding, fullscreen app-like feel)
-- Automatically falls back to **Full Browser Tab** if Custom Tab is unavailable
-- Built-in dark fallback UI if Titanium Browser is not detected
-- Persistent release signing & auto-incrementing `versionCode` so future updates install smoothly over the previous version
-- Automatically built and released via GitHub Actions
+## Features (v2.0)
+- **Zero Top Bar / URL Bar:** একদম অরিজিনাল নেটিভ অ্যাপের মতো ফুলস্ক্রিন ডার্ক ইন্টারফেস (`#0F0F0F`)
+- **Pure Kotlin Codebase:** `MainActivity.kt`, `PrefsManager.kt`, `UserScripts.kt`
+- **Native Splash Screen & Thin Progress Bar:** লোডিংয়ের সময় স্মুথ ডার্ক স্প্ল্যাশ ও চিকন লাল প্রগ্রেস বার
+- **Fullscreen Video:** অটো-ল্যান্ডস্কেপ ও ইমারসিভ মোড
+- **Picture-in-Picture (PiP):** Android 8+ এ মিনিমাইজ করলেই ভিডিও PiP-এ চলে
+- **Built-in Userscript / JS Engine:**
+  - *Ad-Skip & Ad Hider* (চালু/বন্ধ)
+  - *Hide Shorts* (চালু/বন্ধ)
+  - *Background Play Hook* (চালু/বন্ধ)
+  - *Desktop Mode* (চালু/বন্ধ)
+  - *Custom JavaScript Editor* (যেকোনো নিজস্ব স্ক্রিপ্ট সেভ করে চালানোর সুবিধা)
+- **Open in Titanium Browser:** প্রয়োজনে এক ট্যাপে বর্তমান ভিডিও **Titanium Browser**-এ খোলার অপশন
+- **Settings খোলার উপায়:** স্ক্রিনে **২ আঙুলে ট্যাপ** করুন অথবা হোম স্ক্রিনে **AfraTube আইকন লং-প্রেস** করুন
+- **Deep Links, Downloads & File Upload:** `youtube.com` / `youtu.be` লিংক সরাসরি AfraTube-এ খোলে
+- **Persistent Release Signing:** পুরোনো ভার্সন আনইনস্টল না করেই নতুন APK সরাসরি ওপর দিয়ে আপডেট করা যায়

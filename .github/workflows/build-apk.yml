@@ -22,7 +22,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Build & sign APK
+      - name: Cache Kotlin compiler
+        id: cache-kotlin
+        uses: actions/cache@v4
+        with:
+          path: /tmp/kotlinc
+          key: kotlin-compiler-1.9.24
+
+      - name: Install Kotlin compiler
+        if: steps.cache-kotlin.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          curl -sSL https://github.com/JetBrains/kotlin/releases/download/v1.9.24/kotlin-compiler-1.9.24.zip -o /tmp/kotlin.zip
+          unzip -q /tmp/kotlin.zip -d /tmp
+          rm /tmp/kotlin.zip
+
+      - name: Build & sign Kotlin APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -35,22 +50,26 @@ jobs:
           BUILD_TOOLS="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
           PLATFORM_DIR="$(ls -d "$SDK_ROOT"/platforms/android-* | sort -V | tail -n 1)"
           ANDROID_JAR="$PLATFORM_DIR/android.jar"
+          KOTLINC="/tmp/kotlinc/bin/kotlinc"
+          KOTLIN_STDLIB="/tmp/kotlinc/lib/kotlin-stdlib.jar"
 
-          echo "Using SDK_ROOT=$SDK_ROOT"
           echo "Using BUILD_TOOLS=$BUILD_TOOLS"
           echo "Using ANDROID_JAR=$ANDROID_JAR"
+          "$KOTLINC" -version
 
           rm -rf build && mkdir -p build/gen build/classes build/dex
 
-          VERSION_CODE="${GITHUB_RUN_NUMBER:-1}"
-          VERSION_NAME="1.0.${VERSION_CODE}"
+          VERSION_CODE="${GITHUB_RUN_NUMBER:-2}"
+          VERSION_NAME="2.0.${VERSION_CODE}"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
+          # 1. Compile Android resources
           "$BUILD_TOOLS/aapt2" compile \
             --dir app/src/main/res \
             -o build/compiled_res.zip
 
+          # 2. Link resources & generate R.java
           "$BUILD_TOOLS/aapt2" link \
             -I "$ANDROID_JAR" \
             --manifest app/src/main/AndroidManifest.xml \
@@ -63,23 +82,36 @@ jobs:
             --java build/gen \
             --auto-add-overlay
 
+          # 3. Compile R.java
           javac --release 11 \
             -classpath "$ANDROID_JAR" \
             -d build/classes \
-            $(find build/gen app/src/main/java -name '*.java')
+            $(find build/gen -name '*.java')
 
+          # 4. Compile Kotlin sources against android.jar and R.class
+          "$KOTLINC" \
+            -jvm-target 11 \
+            -classpath "$ANDROID_JAR:build/classes" \
+            -d build/classes \
+            $(find app/src/main/java -name '*.kt')
+
+          # 5. Dex Kotlin/Java classes + kotlin-stdlib
           "$BUILD_TOOLS/d8" \
             --release \
             --min-api 24 \
             --lib "$ANDROID_JAR" \
             --output build/dex \
-            $(find build/classes -name '*.class')
+            $(find build/classes -name '*.class') \
+            "$KOTLIN_STDLIB"
 
+          # 6. Package classes.dex into APK
           cp build/AfraTube-unaligned.apk build/AfraTube-dex.apk
           zip -j build/AfraTube-dex.apk build/dex/classes.dex
 
+          # 7. Align APK
           "$BUILD_TOOLS/zipalign" -f 4 build/AfraTube-dex.apk build/AfraTube-aligned.apk
 
+          # 8. Sign with persistent keystore from GitHub Secrets
           if [ -n "${KEYSTORE_BASE64:-}" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > build/release.p12
             KS_FILE="build/release.p12"
@@ -125,12 +157,18 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION_NAME }}
-          name: AfraTube v${{ env.VERSION_NAME }}
+          name: AfraTube v${{ env.VERSION_NAME }} (Kotlin Native)
           body: |
-            ## AfraTube v${{ env.VERSION_NAME }} (build ${{ env.VERSION_CODE }})
-            - Target URL: `https://m.youtube.com/`
-            - Target Browser: **Titanium Browser** (`io.github.jqssun.helium`)
-            - Mode: **Custom Tab** (app-like fullscreen dark view) with fallback to Full Browser Tab
-            - Signed with persistent release key so newer versions install directly over older versions.
+            ## AfraTube v${{ env.VERSION_NAME }} (build ${{ env.VERSION_CODE }}) — Pure Kotlin Native App
+            - **Zero top bar / zero URL bar** — true edge-to-edge native dark UI (`#0F0F0F`)
+            - **Animated splash screen** & thin crimson loading bar
+            - **Fullscreen video** with auto-landscape & immersive mode
+            - **Picture-in-Picture (PiP)** support on Android 8+
+            - **Built-in Userscript / JS Engine:** Ad-Skip & Ad Hider, Hide Shorts, Background Play Hook, Desktop Mode, and **Custom JavaScript Editor**
+            - **YouTube Deep Links** (`youtube.com`, `m.youtube.com`, `youtu.be`)
+            - **App Shortcuts** (long-press app icon → *Settings* / *Open in Titanium*)
+            - **Two-finger tap anywhere** to open native Settings without cluttering the screen
+            - **DownloadManager & File Upload** support
+            - **Persistent release signing** — installs directly over previous AfraTube versions!
           files: build/AfraTube.apk
           make_latest: "true"
