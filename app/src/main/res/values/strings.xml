@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AfraTube</string>
-    <string name="shortcut_full_tab">Full Tab (Ext)</string>
-    <string name="shortcut_custom_tab">Custom Tab</string>
     <string name="shortcut_settings">Settings</string>
+    <string name="shortcut_titanium">Open in Titanium</string>
 </resources>

@@ -1,18 +1,22 @@
-# AfraTube (Kotlin • Titanium Browser)
+# AfraTube (Kotlin Native • Built-in Immersive Translate)
 
 <p align="center">
   <img src="assets/afratube_icon_512.png" alt="AfraTube Icon" width="128" />
 </p>
 
-**AfraTube** হলো একটি পিওর **Kotlin** অ্যান্ড্রয়েড অ্যাপ যা সরাসরি আপনার ফোনের **Titanium Browser** (`io.github.jqssun.helium`)-এর মাধ্যমে `https://m.youtube.com/` ওপেন করে—যাতে Titanium Browser-এ থাকা আপনার **সব এক্সটেনশন, ইউজারস্ক্রিপ্ট, লগইন ও কুকি** সরাসরি কাজ করে।
+**AfraTube** হলো একটি বারহীন ১০০% নেটিভ **Kotlin** অ্যান্ড্রয়েড অ্যাপ যা কোনো ব্রাউজার বার বা YouTube-এর **"Open App"** বাটন ছাড়াই সরাসরি ফোনে আসল অ্যাপ হিসেবে ইনস্টল হয়—এবং এর ভেতরেই বিল্ট-ইন **Immersive Translate** ইঞ্জিন যুক্ত করা আছে!
 
 ## Direct Download (APK)
 👉 **[Download Latest AfraTube.apk](https://github.com/nabiulh/AfraTube/releases/latest/download/AfraTube.apk)**
 
-## Features (v3.0)
-- **Runs through Titanium Browser:** সব ব্রাউজার এক্সটেনশন ও ব্যাকগ্রাউন্ড স্ক্রিপ্ট সরাসরি কাজ করে
-- **2 Launch Modes:** *Custom Tab* (ডার্ক অ্যাপ-লাইক ভিউ, স্ক্রল করলে বার লুকায়) এবং *Full Browser Tab* (পূর্ণ এক্সটেনশন টুলবারসহ)
-- **App Shortcuts:** হোম স্ক্রিনে **AfraTube** আইকন লং-প্রেস করলে — *Full Tab (Ext)*, *Custom Tab*, *Settings*
-- **YouTube Deep Links:** `youtube.com` / `youtu.be` লিংক সরাসরি Titanium Browser-এ ফরওয়ার্ড করে
-- **Custom Package & URL Settings:** প্রয়োজনে ভিন্ন Titanium ভেরিয়েন্টের প্যাকেজ নেম বা URL বদলে নেওয়ার সুবিধা
+## Features (v4.0)
+- **Zero Top Bar / URL Bar:** একদম অরিজিনাল নেটিভ ডার্ক অ্যাপের মতো ফুলস্ক্রিন ইন্টারফেস (`#0F0F0F`)
+- **No "Open App" Button:** YouTube-এর *"Open App"* বাটন ও প্রোমো ব্যানার স্থায়ীভাবে বন্ধ
+- **Built-in Immersive Translate (Native Kotlin Bridge):**
+  - ভিডিওর **CC সাবটাইটেল রিয়েল-টাইমে Bilingual অনুবাদ** (ডিফল্ট: **বাংলা**, এছাড়া English/Hindi/Arabic/Urdu/Spanish/Japanese/Korean)
+  - ভাসমান **`অ`** বাটনে ১ ট্যাপেই ভিডিওর **টাইটেল, ডেসক্রিপশন ও কমেন্ট Bilingual অনুবাদ**
+  - **Bilingual (আসল + অনুবাদ)** অথবা **শুধু অনুবাদ** মোড
+- **Floating `অ` Button:** টেনে যেকোনো জায়গায় রাখা যায়; **ট্যাপ = ট্রান্সলেট টগল**, **লং-প্রেস = Settings** (চাইলে Settings থেকে লুকিয়েও রাখা যায়)
+- **Fullscreen Video & PiP:** অটো-ল্যান্ডস্কেপ ও Android 8+ এ Picture-in-Picture
+- **Ad-Skip, Hide Shorts, Background Play Hook, Desktop Mode, Custom JS Userscript Editor**
 - **Stable Android 34 SDK & Persistent Signing:** ক্র্যাশ-মুক্ত ও পুরোনো ভার্সনের ওপর সরাসরি আপডেটযোগ্য

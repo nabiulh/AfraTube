@@ -72,8 +72,8 @@ jobs:
 
           rm -rf build && mkdir -p build/gen build/classes build/dex
 
-          VERSION_CODE="${GITHUB_RUN_NUMBER:-4}"
-          VERSION_NAME="3.0.${VERSION_CODE}"
+          VERSION_CODE="${GITHUB_RUN_NUMBER:-5}"
+          VERSION_NAME="4.0.${VERSION_CODE}"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
@@ -170,13 +170,16 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION_NAME }}
-          name: AfraTube v${{ env.VERSION_NAME }} (Kotlin • Titanium Browser)
+          name: AfraTube v${{ env.VERSION_NAME }} (Kotlin • Immersive Translate)
           body: |
-            ## AfraTube v${{ env.VERSION_NAME }} (build ${{ env.VERSION_CODE }}) — Pure Kotlin Titanium Browser Launcher
-            - Opens `https://m.youtube.com/` directly inside **Titanium Browser** (`io.github.jqssun.helium`) so **all Titanium extensions, userscripts, logins & cookies work**.
-            - Supports both **Custom Tab** (dark app-like view, URL bar auto-hides on scroll) and **Full Browser Tab** (full extension toolbar).
-            - Home screen long-press **App Shortcuts**: *Full Tab (Ext)*, *Custom Tab*, *Settings*.
-            - Forwards **YouTube deep links** (`youtube.com`, `youtu.be`) straight to Titanium Browser.
-            - Built with stable **Android 34 SDK** and **persistent release signing** (installs directly over previous AfraTube versions).
+            ## AfraTube v${{ env.VERSION_NAME }} (build ${{ env.VERSION_CODE }}) — 100% Barless Native Kotlin App + Built-in Immersive Translate
+            - **Zero top bar / zero URL bar** — true fullscreen dark native app UI (`#0F0F0F`)
+            - **No YouTube "Open App" button/banner** (automatically hidden + `intent://` redirects blocked)
+            - **Built-in Immersive Translate (Native Kotlin Bridge — zero CORS issues):**
+              - Real-time **Bilingual Video Subtitles / CC** translated into **বাংলা (Bengali)** or 7 other languages
+              - One-tap **Bilingual Page / Titles / Comments** translation via sleek draggable floating **`অ`** button
+              - Bilingual (*Original + Translation*) or *Translation-Only* mode
+            - **Fullscreen Video, PiP (Android 8+), Ad-Skip, Hide Shorts, Background Play Hook, Desktop Mode, Custom JS Userscript Editor**
+            - **Stable Android 34 SDK & Persistent Release Signing** — installs directly over previous AfraTube versions!
           files: build/AfraTube.apk
           make_latest: "true"
