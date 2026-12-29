@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean centered play triangle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M41,34L74,54L41,74Z" />
+</vector>
