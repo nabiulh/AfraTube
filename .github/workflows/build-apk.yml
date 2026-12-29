@@ -47,8 +47,21 @@ jobs:
           set -euo pipefail
 
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          BUILD_TOOLS="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
-          PLATFORM_DIR="$(ls -d "$SDK_ROOT"/platforms/android-* | sort -V | tail -n 1)"
+          # Pin to stable Android 34 SDK (avoid beta SDKs like android-38-beta1)
+          if [ -d "$SDK_ROOT/platforms/android-34" ]; then
+            PLATFORM_DIR="$SDK_ROOT/platforms/android-34"
+          else
+            PLATFORM_DIR="$(ls -d "$SDK_ROOT"/platforms/android-3[0-5] 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          if [ -z "$PLATFORM_DIR" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+            PLATFORM_DIR="$SDK_ROOT/platforms/android-34"
+          fi
+          if [ -d "$SDK_ROOT/build-tools/34.0.0" ]; then
+            BUILD_TOOLS="$SDK_ROOT/build-tools/34.0.0"
+          else
+            BUILD_TOOLS="$(ls -d "$SDK_ROOT"/build-tools/3[0-5].* 2>/dev/null | sort -V | tail -n 1 || ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
+          fi
           ANDROID_JAR="$PLATFORM_DIR/android.jar"
           KOTLINC="/tmp/kotlinc/bin/kotlinc"
           KOTLIN_STDLIB="/tmp/kotlinc/lib/kotlin-stdlib.jar"
@@ -59,7 +72,7 @@ jobs:
 
           rm -rf build && mkdir -p build/gen build/classes build/dex
 
-          VERSION_CODE="${GITHUB_RUN_NUMBER:-2}"
+          VERSION_CODE="${GITHUB_RUN_NUMBER:-3}"
           VERSION_NAME="2.0.${VERSION_CODE}"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"

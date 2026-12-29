@@ -74,33 +74,35 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = PrefsManager(this)
+        installCrashScreenHandler()
 
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        applyDarkSystemBars()
+        try {
+            prefs = PrefsManager(this)
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        buildUi()
-        configureWebView()
+            buildUi()
+            applyDarkSystemBars()
+            configureWebView()
 
-        val startUrl = resolveIntentUrl(intent) ?: defaultHomeUrl()
-        if (handleSpecialAction(intent)) {
+            val startUrl = resolveIntentUrl(intent) ?: defaultHomeUrl()
+            handleSpecialAction(intent)
             webView.loadUrl(startUrl)
-        } else {
-            webView.loadUrl(startUrl)
-        }
 
-        // Safety fallback so splash never stays stuck on slow networks
-        handler.postDelayed({ dismissSplash() }, 4500L)
+            // Safety fallback so splash never stays stuck on slow networks
+            handler.postDelayed({ dismissSplash() }, 4500L)
 
-        if (!prefs.hintShown) {
-            prefs.hintShown = true
-            handler.postDelayed({
-                Toast.makeText(
-                    this,
-                    "টিপ: Settings খুলতে স্ক্রিনে ২ আঙুলে ট্যাপ করুন বা অ্যাপ আইকন লং-প্রেস করুন",
-                    Toast.LENGTH_LONG
-                ).show()
-            }, 2200L)
+            if (!prefs.hintShown) {
+                prefs.hintShown = true
+                handler.postDelayed({
+                    Toast.makeText(
+                        this,
+                        "টিপ: Settings খুলতে স্ক্রিনে ২ আঙুলে ট্যাপ করুন বা অ্যাপ আইকন লং-প্রেস করুন",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }, 2200L)
+            }
+        } catch (t: Throwable) {
+            showCrashScreen(t)
         }
     }
 
@@ -159,7 +161,7 @@ class MainActivity : Activity() {
             max = 100
             progress = 0
             visibility = View.GONE
-            progressDrawable.setColorFilter(COLOR_ACCENT, android.graphics.PorterDuff.Mode.SRC_IN)
+            progressDrawable?.setColorFilter(COLOR_ACCENT, android.graphics.PorterDuff.Mode.SRC_IN)
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 dp(3),
@@ -499,15 +501,59 @@ class MainActivity : Activity() {
     }
 
     private fun applyDarkSystemBars() {
-        window.statusBarColor = COLOR_BG
-        window.navigationBarColor = COLOR_BG
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.insetsController?.setSystemBarsAppearance(
-                0,
-                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            )
+        try {
+            window.statusBarColor = COLOR_BG
+            window.navigationBarColor = COLOR_BG
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.decorView.post {
+                    try {
+                        window.insetsController?.setSystemBarsAppearance(
+                            0,
+                            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                        )
+                    } catch (_: Throwable) {}
+                }
+            }
+        } catch (_: Throwable) {}
+    }
+
+    private fun installCrashScreenHandler() {
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                runOnUiThread { showCrashScreen(throwable) }
+            } catch (_: Throwable) {
+                prev?.uncaughtException(thread, throwable)
+            }
         }
+    }
+
+    private fun showCrashScreen(t: Throwable) {
+        val stack = android.util.Log.getStackTraceString(t)
+        val scroll = ScrollView(this).apply { setBackgroundColor(COLOR_BG) }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(28), dp(20), dp(28))
+        }
+        box.addView(TextView(this).apply {
+            text = "AfraTube Error"
+            setTextColor(COLOR_ACCENT)
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        box.addView(TextView(this).apply {
+            text = stack.ifBlank { t.toString() }
+            setTextColor(Color.parseColor("#E0E0E0"))
+            textSize = 12f
+            setTextIsSelectable(true)
+            setPadding(0, dp(12), 0, dp(16))
+        })
+        box.addView(makePillButton("Titanium Browser-এ খুলুন", COLOR_ACCENT).apply {
+            setOnClickListener { openInTitaniumBrowser(HOME_URL_MOBILE) }
+        })
+        scroll.addView(box)
+        setContentView(scroll)
     }
 
     private fun setImmersiveMode(enabled: Boolean) {
@@ -551,7 +597,9 @@ class MainActivity : Activity() {
         newConfig: Configuration?
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        progressBar.visibility = if (isInPictureInPictureMode) View.GONE else progressBar.visibility
+        if (::progressBar.isInitialized) {
+            progressBar.visibility = if (isInPictureInPictureMode) View.GONE else progressBar.visibility
+        }
     }
 
     private fun showSettingsDialog() {
