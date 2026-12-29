@@ -8,36 +8,26 @@ class PrefsManager(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("afratube_prefs", Context.MODE_PRIVATE)
 
-    var adHelperEnabled: Boolean
-        get() = prefs.getBoolean(KEY_AD_HELPER, true)
-        set(value) = prefs.edit().putBoolean(KEY_AD_HELPER, value).apply()
+    /**
+     * If true, opens in Titanium Browser Custom Tab (app-like dark view).
+     * If false, opens in Titanium Browser Full Tab (shows full extension toolbar).
+     */
+    var useCustomTab: Boolean
+        get() = prefs.getBoolean(KEY_USE_CUSTOM_TAB, true)
+        set(value) = prefs.edit().putBoolean(KEY_USE_CUSTOM_TAB, value).apply()
 
-    var hideShortsEnabled: Boolean
-        get() = prefs.getBoolean(KEY_HIDE_SHORTS, false)
-        set(value) = prefs.edit().putBoolean(KEY_HIDE_SHORTS, value).apply()
+    var targetUrl: String
+        get() = prefs.getString(KEY_TARGET_URL, DEFAULT_URL) ?: DEFAULT_URL
+        set(value) = prefs.edit().putString(KEY_TARGET_URL, value.trim().ifEmpty { DEFAULT_URL }).apply()
 
-    var backgroundPlayEnabled: Boolean
-        get() = prefs.getBoolean(KEY_BG_PLAY, true)
-        set(value) = prefs.edit().putBoolean(KEY_BG_PLAY, value).apply()
-
-    var desktopModeEnabled: Boolean
-        get() = prefs.getBoolean(KEY_DESKTOP_MODE, false)
-        set(value) = prefs.edit().putBoolean(KEY_DESKTOP_MODE, value).apply()
-
-    var customScript: String
-        get() = prefs.getString(KEY_CUSTOM_SCRIPT, "") ?: ""
-        set(value) = prefs.edit().putString(KEY_CUSTOM_SCRIPT, value).apply()
-
-    var hintShown: Boolean
-        get() = prefs.getBoolean(KEY_HINT_SHOWN, false)
-        set(value) = prefs.edit().putBoolean(KEY_HINT_SHOWN, value).apply()
+    var customBrowserPkg: String
+        get() = prefs.getString(KEY_BROWSER_PKG, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_BROWSER_PKG, value.trim()).apply()
 
     companion object {
-        private const val KEY_AD_HELPER = "ad_helper"
-        private const val KEY_HIDE_SHORTS = "hide_shorts"
-        private const val KEY_BG_PLAY = "bg_play"
-        private const val KEY_DESKTOP_MODE = "desktop_mode"
-        private const val KEY_CUSTOM_SCRIPT = "custom_script"
-        private const val KEY_HINT_SHOWN = "hint_shown"
+        const val DEFAULT_URL = "https://m.youtube.com/"
+        private const val KEY_USE_CUSTOM_TAB = "use_custom_tab"
+        private const val KEY_TARGET_URL = "target_url"
+        private const val KEY_BROWSER_PKG = "browser_pkg"
     }
 }

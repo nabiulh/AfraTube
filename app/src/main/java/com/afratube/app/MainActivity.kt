@@ -1,51 +1,20 @@
 package com.afratube.app
 
-import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
-import android.app.DownloadManager
-import android.app.PictureInPictureParams
 import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
-import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.Environment
-import android.os.Handler
-import android.os.Looper
-import android.util.Rational
 import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowInsets
-import android.view.WindowInsetsController
-import android.view.WindowManager
-import android.webkit.CookieManager
-import android.webkit.DownloadListener
-import android.webkit.URLUtil
-import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -53,680 +22,108 @@ import android.widget.Toast
 class MainActivity : Activity() {
 
     private lateinit var prefs: PrefsManager
-    private lateinit var rootLayout: FrameLayout
-    private lateinit var webView: WebView
-    private lateinit var progressBar: ProgressBar
-    private lateinit var splashOverlay: LinearLayout
-    private lateinit var errorOverlay: LinearLayout
-    private lateinit var fullscreenContainer: FrameLayout
-
-    private var customView: View? = null
-    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
-    private var filePathCallback: ValueCallback<Array<Uri>>? = null
-
-    private var isVideoActive = false
-    private var backPressedAt = 0L
-    private var splashDismissed = false
-    private var twoFingerDownAt = 0L
-    private var settingsTriggeredByTouch = false
-
-    private val handler = Handler(Looper.getMainLooper())
+    private var launched = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        installCrashScreenHandler()
+        prefs = PrefsManager(this)
 
-        try {
-            prefs = PrefsManager(this)
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val action = intent?.action
+        val url = resolveUrl(intent)
 
-            buildUi()
-            applyDarkSystemBars()
-            configureWebView()
-
-            val startUrl = resolveIntentUrl(intent) ?: defaultHomeUrl()
-            handleSpecialAction(intent)
-            webView.loadUrl(startUrl)
-
-            // Safety fallback so splash never stays stuck on slow networks
-            handler.postDelayed({ dismissSplash() }, 4500L)
-
-            if (!prefs.hintShown) {
-                prefs.hintShown = true
-                handler.postDelayed({
-                    Toast.makeText(
-                        this,
-                        "টিপ: Settings খুলতে স্ক্রিনে ২ আঙুলে ট্যাপ করুন বা অ্যাপ আইকন লং-প্রেস করুন",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }, 2200L)
+        when (action) {
+            ACTION_SETTINGS -> {
+                showControlPanel(findTitaniumPackage())
+                return
             }
-        } catch (t: Throwable) {
-            showCrashScreen(t)
+            ACTION_FULL_TAB -> {
+                if (launchInBrowser(url, findTitaniumPackage(), customTab = false)) {
+                    launched = true
+                    finish()
+                    return
+                }
+            }
+            ACTION_CUSTOM_TAB -> {
+                if (launchInBrowser(url, findTitaniumPackage(), customTab = true)) {
+                    launched = true
+                    finish()
+                    return
+                }
+            }
+            else -> {
+                val titaniumPkg = findTitaniumPackage()
+                if (titaniumPkg != null) {
+                    val ok = launchInBrowser(url, titaniumPkg, customTab = prefs.useCustomTab) ||
+                        launchInBrowser(url, titaniumPkg, customTab = !prefs.useCustomTab)
+                    if (ok) {
+                        launched = true
+                        finish()
+                        return
+                    }
+                }
+            }
         }
+
+        // Only shown if Titanium Browser wasn't found or failed to launch
+        showControlPanel(findTitaniumPackage())
     }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent == null) return
-        if (handleSpecialAction(intent)) return
-        resolveIntentUrl(intent)?.let { webView.loadUrl(it) }
-    }
-
-    private fun handleSpecialAction(intent: Intent?): Boolean {
-        return when (intent?.action) {
-            ACTION_SETTINGS -> {
-                handler.postDelayed({ showSettingsDialog() }, 300L)
-                true
-            }
-            ACTION_OPEN_TITANIUM -> {
-                openInTitaniumBrowser(webView.url ?: HOME_URL_MOBILE)
-                true
-            }
-            else -> false
+        if (intent.action == ACTION_SETTINGS) {
+            showControlPanel(findTitaniumPackage())
+            return
         }
-    }
-
-    private fun resolveIntentUrl(intent: Intent?): String? {
-        val data = intent?.data ?: return null
-        val url = data.toString()
-        return if (url.startsWith("https://") || url.startsWith("http://")) url else null
-    }
-
-    private fun defaultHomeUrl(): String {
-        return if (prefs.desktopModeEnabled) HOME_URL_DESKTOP else HOME_URL_MOBILE
-    }
-
-    private fun buildUi() {
-        rootLayout = FrameLayout(this).apply {
-            setBackgroundColor(COLOR_BG)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
+        val url = resolveUrl(intent)
+        val pkg = findTitaniumPackage()
+        val useCustom = when (intent.action) {
+            ACTION_FULL_TAB -> false
+            ACTION_CUSTOM_TAB -> true
+            else -> prefs.useCustomTab
         }
-
-        webView = WebView(this).apply {
-            setBackgroundColor(COLOR_BG)
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        }
-        rootLayout.addView(webView)
-
-        // Thin 2dp crimson loading bar (hidden once page finishes loading)
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            progress = 0
-            visibility = View.GONE
-            progressDrawable?.setColorFilter(COLOR_ACCENT, android.graphics.PorterDuff.Mode.SRC_IN)
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                dp(3),
-                Gravity.TOP
-            )
-        }
-        rootLayout.addView(progressBar)
-
-        // Fullscreen container for landscape video playback
-        fullscreenContainer = FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
-            visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        }
-        rootLayout.addView(fullscreenContainer)
-
-        // Sleek native dark splash overlay
-        splashOverlay = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(COLOR_BG)
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-
-            val icon = ImageView(this@MainActivity).apply {
-                setImageResource(R.mipmap.ic_launcher)
-                layoutParams = LinearLayout.LayoutParams(dp(84), dp(84))
-            }
-            addView(icon)
-
-            val title = TextView(this@MainActivity).apply {
-                text = "AfraTube"
-                setTextColor(Color.WHITE)
-                textSize = 24f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(14) }
-            }
-            addView(title)
-        }
-        rootLayout.addView(splashOverlay)
-
-        // Offline / error overlay
-        errorOverlay = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(COLOR_BG)
-            visibility = View.GONE
-            setPadding(dp(28), dp(28), dp(28), dp(28))
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-
-            val title = TextView(this@MainActivity).apply {
-                text = "সংযোগ পাওয়া যাচ্ছে না"
-                setTextColor(Color.WHITE)
-                textSize = 20f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-            }
-            addView(title)
-
-            val desc = TextView(this@MainActivity).apply {
-                text = "ইন্টারনেট সংযোগ চেক করে আবার চেষ্টা করুন।"
-                setTextColor(Color.parseColor("#B0B0B0"))
-                textSize = 14f
-                gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    topMargin = dp(8)
-                    bottomMargin = dp(20)
-                }
-            }
-            addView(desc)
-
-            val retryBtn = makePillButton("আবার চেষ্টা করুন", COLOR_ACCENT).apply {
-                setOnClickListener {
-                    errorOverlay.visibility = View.GONE
-                    webView.reload()
-                }
-            }
-            addView(
-                retryBtn,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                )
-            )
-        }
-        rootLayout.addView(errorOverlay)
-
-        setContentView(rootLayout)
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun configureWebView() {
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(webView, true)
-
-        with(webView.settings) {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            databaseEnabled = true
-            mediaPlaybackRequiresUserGesture = false
-            useWideViewPort = true
-            loadWithOverviewMode = true
-            builtInZoomControls = false
-            displayZoomControls = false
-            setSupportZoom(false)
-            allowFileAccess = true
-            allowContentAccess = true
-            javaScriptCanOpenWindowsAutomatically = true
-            cacheMode = WebSettings.LOAD_DEFAULT
-            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            userAgentString = if (prefs.desktopModeEnabled) UA_DESKTOP else UA_MOBILE
-        }
-
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        webView.isVerticalScrollBarEnabled = false
-        webView.isHorizontalScrollBarEnabled = false
-
-        webView.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
-            try {
-                val request = DownloadManager.Request(Uri.parse(url)).apply {
-                    setMimeType(mimetype)
-                    addRequestHeader("User-Agent", userAgent)
-                    addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url))
-                    val filename = URLUtil.guessFileName(url, contentDisposition, mimetype)
-                    setTitle(filename)
-                    setDescription("Downloading via AfraTube")
-                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
-                }
-                val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                dm.enqueue(request)
-                Toast.makeText(this, "ডাউনলোড শুরু হয়েছে", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(this, "ডাউনলোড শুরু করা যায়নি", Toast.LENGTH_SHORT).show()
-            }
-        })
-
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView?,
-                request: WebResourceRequest?
-            ): Boolean {
-                val uri = request?.url ?: return false
-                val scheme = uri.scheme?.lowercase() ?: return false
-
-                if (scheme == "http" || scheme == "https") {
-                    val host = uri.host?.lowercase() ?: ""
-                    if (isAllowedInAppHost(host)) {
-                        return false
-                    }
-                    // Open external non-YouTube/non-Google links in Titanium (or default browser)
-                    openExternal(uri.toString())
-                    return true
-                }
-
-                // Ignore intent:// "Open in YouTube App" redirects so the user stays in AfraTube
-                if (scheme == "intent" || scheme == "vnd.youtube") {
-                    return true
-                }
-
-                return try {
-                    startActivity(Intent(Intent.ACTION_VIEW, uri))
-                    true
-                } catch (_: Exception) {
-                    true
-                }
-            }
-
-            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                super.onPageStarted(view, url, favicon)
-                errorOverlay.visibility = View.GONE
-                progressBar.visibility = View.VISIBLE
-                isVideoActive = url?.contains("/watch") == true || url?.contains("/shorts/") == true
-                injectScripts()
-            }
-
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-                progressBar.visibility = View.GONE
-                injectScripts()
-                dismissSplash()
-                CookieManager.getInstance().flush()
-            }
-
-            override fun onReceivedError(
-                view: WebView?,
-                request: WebResourceRequest?,
-                error: WebResourceError?
-            ) {
-                super.onReceivedError(view, request, error)
-                if (request?.isForMainFrame == true) {
-                    dismissSplash()
-                    errorOverlay.visibility = View.VISIBLE
-                }
-            }
-        }
-
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                progressBar.progress = newProgress
-                if (newProgress >= 100) {
-                    progressBar.visibility = View.GONE
-                } else {
-                    progressBar.visibility = View.VISIBLE
-                }
-            }
-
-            override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-                if (customView != null) {
-                    callback?.onCustomViewHidden()
-                    return
-                }
-                customView = view
-                customViewCallback = callback
-                isVideoActive = true
-
-                webView.visibility = View.GONE
-                fullscreenContainer.addView(
-                    view,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT
-                    )
-                )
-                fullscreenContainer.visibility = View.VISIBLE
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                setImmersiveMode(true)
-            }
-
-            override fun onHideCustomView() {
-                if (customView == null) return
-                fullscreenContainer.removeView(customView)
-                fullscreenContainer.visibility = View.GONE
-                customView = null
-                customViewCallback?.onCustomViewHidden()
-                customViewCallback = null
-                webView.visibility = View.VISIBLE
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                setImmersiveMode(false)
-            }
-
-            override fun onShowFileChooser(
-                webView: WebView?,
-                filePathCallback: ValueCallback<Array<Uri>>?,
-                fileChooserParams: FileChooserParams?
-            ): Boolean {
-                this@MainActivity.filePathCallback?.onReceiveValue(null)
-                this@MainActivity.filePathCallback = filePathCallback
-                return try {
-                    val intent = fileChooserParams?.createIntent() ?: return false
-                    startActivityForResult(intent, REQ_FILE_CHOOSER)
-                    true
-                } catch (_: Exception) {
-                    this@MainActivity.filePathCallback = null
-                    false
-                }
-            }
-        }
-    }
-
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        // Two-finger quick tap anywhere opens AfraTube native Settings without cluttering the UI
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_POINTER_DOWN -> {
-                if (ev.pointerCount == 2) {
-                    twoFingerDownAt = System.currentTimeMillis()
-                    settingsTriggeredByTouch = false
-                }
-            }
-            MotionEvent.ACTION_POINTER_UP -> {
-                if (ev.pointerCount == 2 && !settingsTriggeredByTouch) {
-                    val held = System.currentTimeMillis() - twoFingerDownAt
-                    if (held in 40..380) {
-                        settingsTriggeredByTouch = true
-                        showSettingsDialog()
-                        return true
-                    }
-                }
-            }
-        }
-        return super.dispatchTouchEvent(ev)
-    }
-
-    private fun isAllowedInAppHost(host: String): Boolean {
-        return host == "youtube.com" ||
-            host.endsWith(".youtube.com") ||
-            host == "youtu.be" ||
-            host == "accounts.google.com" ||
-            host.endsWith(".google.com") ||
-            host.endsWith(".gstatic.com") ||
-            host.endsWith(".googleapis.com") ||
-            host.endsWith(".googlevideo.com") ||
-            host.endsWith(".ytimg.com")
-    }
-
-    private fun injectScripts() {
-        webView.evaluateJavascript(UserScripts.BASE_NATIVE_CSS_JS, null)
-        if (prefs.backgroundPlayEnabled) {
-            webView.evaluateJavascript(UserScripts.BACKGROUND_PLAY_JS, null)
-        }
-        if (prefs.adHelperEnabled) {
-            webView.evaluateJavascript(UserScripts.AD_HELPER_JS, null)
-        }
-        if (prefs.hideShortsEnabled) {
-            webView.evaluateJavascript(UserScripts.HIDE_SHORTS_JS, null)
-        }
-        val custom = UserScripts.wrapCustomScript(prefs.customScript)
-        if (custom.isNotEmpty()) {
-            webView.evaluateJavascript(custom, null)
-        }
-    }
-
-    private fun dismissSplash() {
-        if (splashDismissed) return
-        splashDismissed = true
-        splashOverlay.animate()
-            .alpha(0f)
-            .setDuration(260L)
-            .withEndAction { splashOverlay.visibility = View.GONE }
-            .start()
-    }
-
-    private fun applyDarkSystemBars() {
-        try {
-            window.statusBarColor = COLOR_BG
-            window.navigationBarColor = COLOR_BG
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                window.decorView.post {
-                    try {
-                        window.insetsController?.setSystemBarsAppearance(
-                            0,
-                            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                        )
-                    } catch (_: Throwable) {}
-                }
-            }
-        } catch (_: Throwable) {}
-    }
-
-    private fun installCrashScreenHandler() {
-        val prev = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                runOnUiThread { showCrashScreen(throwable) }
-            } catch (_: Throwable) {
-                prev?.uncaughtException(thread, throwable)
-            }
-        }
-    }
-
-    private fun showCrashScreen(t: Throwable) {
-        val stack = android.util.Log.getStackTraceString(t)
-        val scroll = ScrollView(this).apply { setBackgroundColor(COLOR_BG) }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(28), dp(20), dp(28))
-        }
-        box.addView(TextView(this).apply {
-            text = "AfraTube Error"
-            setTextColor(COLOR_ACCENT)
-            textSize = 20f
-            typeface = Typeface.DEFAULT_BOLD
-        })
-        box.addView(TextView(this).apply {
-            text = stack.ifBlank { t.toString() }
-            setTextColor(Color.parseColor("#E0E0E0"))
-            textSize = 12f
-            setTextIsSelectable(true)
-            setPadding(0, dp(12), 0, dp(16))
-        })
-        box.addView(makePillButton("Titanium Browser-এ খুলুন", COLOR_ACCENT).apply {
-            setOnClickListener { openInTitaniumBrowser(HOME_URL_MOBILE) }
-        })
-        scroll.addView(box)
-        setContentView(scroll)
-    }
-
-    private fun setImmersiveMode(enabled: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val controller = window.insetsController ?: return
-            if (enabled) {
-                controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-                controller.systemBarsBehavior =
-                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            } else {
-                controller.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-            }
+        if (pkg != null && launchInBrowser(url, pkg, customTab = useCustom)) {
+            launched = true
+            finish()
         } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = if (enabled) {
-                View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            } else {
-                View.SYSTEM_UI_FLAG_VISIBLE
-            }
+            showControlPanel(pkg)
         }
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && (isVideoActive || customView != null)) {
-            try {
-                val params = PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
-                    .build()
-                enterPictureInPictureMode(params)
-            } catch (_: Exception) {
-                // Ignore if device disables PiP
-            }
+    override fun onResume() {
+        super.onResume()
+        if (launched) {
+            finish()
         }
     }
 
-    override fun onPictureInPictureModeChanged(
-        isInPictureInPictureMode: Boolean,
-        newConfig: Configuration?
-    ) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        if (::progressBar.isInitialized) {
-            progressBar.visibility = if (isInPictureInPictureMode) View.GONE else progressBar.visibility
+    private fun resolveUrl(intent: Intent?): String {
+        val data = intent?.data
+        if (data != null) {
+            val str = data.toString()
+            if (str.startsWith("https://") || str.startsWith("http://")) {
+                return str
+            }
         }
+        return prefs.targetUrl
     }
 
-    private fun showSettingsDialog() {
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(COLOR_SURFACE)
-            setPadding(dp(20), dp(18), dp(20), dp(18))
+    private fun findTitaniumPackage(): String? {
+        val candidates = ArrayList<String>()
+        if (prefs.customBrowserPkg.isNotEmpty()) {
+            candidates.add(prefs.customBrowserPkg)
         }
+        candidates.add(TITANIUM_PRIMARY)
+        candidates.add(TITANIUM_ALT)
 
-        val adCheck = makeCheckBox("Ad-Skip & Ad Hider", prefs.adHelperEnabled)
-        val shortsCheck = makeCheckBox("Hide Shorts", prefs.hideShortsEnabled)
-        val bgCheck = makeCheckBox("Background Play Hook", prefs.backgroundPlayEnabled)
-        val desktopCheck = makeCheckBox("Desktop Mode", prefs.desktopModeEnabled)
-
-        container.addView(adCheck)
-        container.addView(shortsCheck)
-        container.addView(bgCheck)
-        container.addView(desktopCheck)
-
-        val scriptLabel = TextView(this).apply {
-            text = "Custom Userscript (JavaScript):"
-            setTextColor(Color.parseColor("#CCCCCC"))
-            textSize = 13f
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(12)
-                bottomMargin = dp(6)
-            }
-        }
-        container.addView(scriptLabel)
-
-        val scriptInput = EditText(this).apply {
-            setText(prefs.customScript)
-            hint = "// এখানে আপনার কাস্টম JS কোড লিখুন"
-            setHintTextColor(Color.parseColor("#777777"))
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#121212"))
-            textSize = 13f
-            minLines = 3
-            maxLines = 6
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-        }
-        container.addView(scriptInput)
-
-        val openTitaniumBtn = makePillButton("Titanium Browser-এ খুলুন", COLOR_BTN_DARK).apply {
-            setOnClickListener {
-                openInTitaniumBrowser(webView.url ?: defaultHomeUrl())
-            }
-        }
-        container.addView(
-            openTitaniumBtn,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(14) }
-        )
-
-        val clearCacheBtn = makePillButton("ক্যাশ পরিষ্কার ও রিলোড", COLOR_BTN_DARK).apply {
-            setOnClickListener {
-                webView.clearCache(true)
-                webView.reload()
-                Toast.makeText(this@MainActivity, "ক্যাশ পরিষ্কার হয়েছে", Toast.LENGTH_SHORT).show()
-            }
-        }
-        container.addView(
-            clearCacheBtn,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
-        )
-
-        val scroll = ScrollView(this).apply { addView(container) }
-
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("AfraTube Settings")
-            .setView(scroll)
-            .setPositiveButton("সেভ ও রিলোড") { _, _ ->
-                val desktopChanged = prefs.desktopModeEnabled != desktopCheck.isChecked
-                prefs.adHelperEnabled = adCheck.isChecked
-                prefs.hideShortsEnabled = shortsCheck.isChecked
-                prefs.backgroundPlayEnabled = bgCheck.isChecked
-                prefs.desktopModeEnabled = desktopCheck.isChecked
-                prefs.customScript = scriptInput.text.toString()
-
-                if (desktopChanged) {
-                    webView.settings.userAgentString =
-                        if (prefs.desktopModeEnabled) UA_DESKTOP else UA_MOBILE
-                    webView.loadUrl(defaultHomeUrl())
-                } else {
-                    webView.reload()
-                }
-            }
-            .setNegativeButton("বন্ধ করুন", null)
-            .show()
-    }
-
-    private fun openInTitaniumBrowser(url: String) {
-        val candidates = arrayOf(TITANIUM_PRIMARY, TITANIUM_ALT)
         for (pkg in candidates) {
-            if (isPackageInstalled(pkg)) {
-                try {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                        setPackage(pkg)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    startActivity(intent)
-                    return
-                } catch (_: Exception) {}
-            }
+            if (isInstalled(pkg)) return pkg
         }
-        openExternal(url)
+        return null
     }
 
-    private fun openExternal(url: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "কোনো ব্রাউজার পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun isPackageInstalled(pkg: String): Boolean {
+    private fun isInstalled(pkg: String): Boolean {
         return try {
             packageManager.getPackageInfo(pkg, 0)
             true
@@ -735,72 +132,200 @@ class MainActivity : Activity() {
         }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode == REQ_FILE_CHOOSER) {
-            val result = if (resultCode == RESULT_OK && data != null) {
-                WebChromeClient.FileChooserParams.parseResult(resultCode, data)
-            } else null
-            filePathCallback?.onReceiveValue(result)
-            filePathCallback = null
-            return
+    private fun launchInBrowser(url: String, browserPkg: String?, customTab: Boolean): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                if (!browserPkg.isNullOrEmpty()) {
+                    setPackage(browserPkg)
+                }
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+                if (customTab) {
+                    val extras = Bundle().apply {
+                        putBinder(EXTRA_SESSION, null)
+                    }
+                    putExtras(extras)
+                    putExtra(EXTRA_TOOLBAR_COLOR, COLOR_BG)
+                    putExtra(EXTRA_SECONDARY_TOOLBAR_COLOR, COLOR_BG)
+                    putExtra(EXTRA_TITLE_VISIBILITY, 0)
+                    putExtra(EXTRA_ENABLE_URLBAR_HIDING, true)
+                    putExtra(EXTRA_SHOW_SHARE_MENU_ITEM, false)
+                    putExtra(EXTRA_COLOR_SCHEME, COLOR_SCHEME_DARK)
+                    putExtra(EXTRA_CLOSE_BUTTON_POSITION, 1)
+                    putExtra(EXTRA_BROWSER_ID, packageName)
+                }
+            }
+            startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        } catch (_: Throwable) {
+            false
         }
-        super.onActivityResult(requestCode, resultCode, data)
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        when {
-            customView != null -> {
-                webView.webChromeClient?.onHideCustomView()
+    private fun showControlPanel(detectedPkg: String?) {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(COLOR_BG)
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(42), dp(24), dp(32))
+        }
+
+        root.addView(TextView(this).apply {
+            text = "AfraTube"
+            setTextColor(Color.WHITE)
+            textSize = 28f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        })
+
+        val statusText = if (detectedPkg != null) {
+            "Titanium Browser পাওয়া গেছে:\n$detectedPkg"
+        } else {
+            "ফোনে Titanium Browser পাওয়া যায়নি। নিচে অন্য ব্রাউজারের প্যাকেজ নেম দিতে পারেন অথবা সাধারণ ব্রাউজারে খুলতে পারেন।"
+        }
+        root.addView(TextView(this).apply {
+            text = statusText
+            setTextColor(if (detectedPkg != null) Color.parseColor("#81C784") else Color.parseColor("#FFAB91"))
+            textSize = 14f
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(10)
+                bottomMargin = dp(22)
             }
-            webView.canGoBack() -> {
-                webView.goBack()
-            }
-            else -> {
-                val now = System.currentTimeMillis()
-                if (now - backPressedAt < 2000L) {
-                    super.onBackPressed()
+        })
+
+        // Mode selector
+        val modeLabel = label("ডিফল্ট ওপেন মোড:")
+        root.addView(modeLabel)
+
+        val radioGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            setBackgroundColor(COLOR_SURFACE)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        val rbCustom = RadioButton(this).apply {
+            id = 1001
+            text = "Custom Tab (অ্যাপের মতো ভিউ, স্ক্রলে বার লুকায়)"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+        }
+        val rbFull = RadioButton(this).apply {
+            id = 1002
+            text = "Full Browser Tab (সব এক্সটেনশন টুলবারসহ)"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+        }
+        radioGroup.addView(rbCustom)
+        radioGroup.addView(rbFull)
+        if (prefs.useCustomTab) radioGroup.check(rbCustom.id) else radioGroup.check(rbFull.id)
+        root.addView(radioGroup, matchWrap(top = 6, bottom = 16))
+
+        // URL input
+        root.addView(label("ওয়েবসাইট লিংক (URL):"))
+        val urlInput = EditText(this).apply {
+            setText(prefs.targetUrl)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#777777"))
+            setBackgroundColor(COLOR_SURFACE)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            textSize = 14f
+            setSingleLine(true)
+        }
+        root.addView(urlInput, matchWrap(top = 6, bottom = 14))
+
+        // Custom package override (optional)
+        root.addView(label("Titanium প্যাকেজ নেম (ঐচ্ছিক):"))
+        val pkgInput = EditText(this).apply {
+            setText(prefs.customBrowserPkg)
+            hint = TITANIUM_PRIMARY
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#777777"))
+            setBackgroundColor(COLOR_SURFACE)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            textSize = 14f
+            setSingleLine(true)
+        }
+        root.addView(pkgInput, matchWrap(top = 6, bottom = 22))
+
+        // Action buttons
+        val saveAndOpen = makeButton("সেভ করে Titanium-এ খুলুন", COLOR_ACCENT).apply {
+            setOnClickListener {
+                prefs.useCustomTab = (radioGroup.checkedRadioButtonId == rbCustom.id)
+                prefs.targetUrl = urlInput.text.toString()
+                prefs.customBrowserPkg = pkgInput.text.toString()
+                val pkg = findTitaniumPackage()
+                if (launchInBrowser(prefs.targetUrl, pkg, customTab = prefs.useCustomTab)) {
+                    launched = true
+                    finish()
                 } else {
-                    backPressedAt = now
-                    Toast.makeText(this, "বের হতে আবার ব্যাক চাপুন", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "ব্রাউজার চালু করা যায়নি", Toast.LENGTH_SHORT).show()
                 }
             }
         }
+        root.addView(saveAndOpen, matchWrap(top = 0, bottom = 10))
+
+        val openFullBtn = makeButton("সরাসরি Full Tab-এ খুলুন (Extensions)", COLOR_BTN_DARK).apply {
+            setOnClickListener {
+                prefs.targetUrl = urlInput.text.toString()
+                prefs.customBrowserPkg = pkgInput.text.toString()
+                val pkg = findTitaniumPackage()
+                if (launchInBrowser(prefs.targetUrl, pkg, customTab = false)) {
+                    launched = true
+                    finish()
+                } else {
+                    Toast.makeText(this@MainActivity, "ব্রাউজার চালু করা যায়নি", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        root.addView(openFullBtn, matchWrap(top = 0, bottom = 0))
+
+        scroll.addView(root)
+        setContentView(scroll)
     }
 
-    override fun onPause() {
-        super.onPause()
-        CookieManager.getInstance().flush()
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-        webView.destroy()
-        super.onDestroy()
-    }
-
-    private fun makeCheckBox(label: String, checked: Boolean): CheckBox {
-        return CheckBox(this).apply {
-            text = label
-            isChecked = checked
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            setPadding(dp(4), dp(8), dp(4), dp(8))
+    private fun label(text: String): TextView {
+        return TextView(this).apply {
+            this.text = text
+            setTextColor(Color.parseColor("#CCCCCC"))
+            textSize = 13f
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
     }
 
-    private fun makePillButton(label: String, color: Int): Button {
+    private fun makeButton(text: String, bgColor: Int): Button {
         return Button(this).apply {
-            text = label
+            this.text = text
             isAllCaps = false
             setTextColor(Color.WHITE)
-            textSize = 14f
+            textSize = 15f
             background = GradientDrawable().apply {
-                setColor(color)
-                cornerRadius = dp(10).toFloat()
+                setColor(bgColor)
+                cornerRadius = dp(12).toFloat()
             }
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+        }
+    }
+
+    private fun matchWrap(top: Int, bottom: Int): LinearLayout.LayoutParams {
+        return LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = dp(top)
+            bottomMargin = dp(bottom)
         }
     }
 
@@ -809,23 +334,27 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val HOME_URL_MOBILE = "https://m.youtube.com/"
-        private const val HOME_URL_DESKTOP = "https://www.youtube.com/"
         private const val TITANIUM_PRIMARY = "io.github.jqssun.helium"
         private const val TITANIUM_ALT = "com.browserantiblokir.titanium.browser"
 
         private const val ACTION_SETTINGS = "com.afratube.app.ACTION_SETTINGS"
-        private const val ACTION_OPEN_TITANIUM = "com.afratube.app.ACTION_OPEN_TITANIUM"
-        private const val REQ_FILE_CHOOSER = 1001
+        private const val ACTION_FULL_TAB = "com.afratube.app.ACTION_FULL_TAB"
+        private const val ACTION_CUSTOM_TAB = "com.afratube.app.ACTION_CUSTOM_TAB"
+
+        private const val EXTRA_SESSION = "android.support.customtabs.extra.SESSION"
+        private const val EXTRA_TOOLBAR_COLOR = "android.support.customtabs.extra.TOOLBAR_COLOR"
+        private const val EXTRA_SECONDARY_TOOLBAR_COLOR = "android.support.customtabs.extra.SECONDARY_TOOLBAR_COLOR"
+        private const val EXTRA_TITLE_VISIBILITY = "android.support.customtabs.extra.TITLE_VISIBILITY"
+        private const val EXTRA_ENABLE_URLBAR_HIDING = "android.support.customtabs.extra.ENABLE_URLBAR_HIDING"
+        private const val EXTRA_SHOW_SHARE_MENU_ITEM = "android.support.customtabs.extra.SHARE_MENU_ITEM"
+        private const val EXTRA_COLOR_SCHEME = "androidx.browser.customtabs.extra.COLOR_SCHEME"
+        private const val EXTRA_CLOSE_BUTTON_POSITION = "androidx.browser.customtabs.extra.CLOSE_BUTTON_POSITION"
+        private const val EXTRA_BROWSER_ID = "com.android.browser.application_id"
 
         private const val COLOR_BG = 0xFF0F0F0F.toInt()
         private const val COLOR_SURFACE = 0xFF1F1F1F.toInt()
         private const val COLOR_BTN_DARK = 0xFF2E2E2E.toInt()
-        private const val COLOR_ACCENT = 0xFFFF1E2D.toInt()
-
-        private const val UA_MOBILE =
-            "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-        private const val UA_DESKTOP =
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        private const val COLOR_ACCENT = 0xFFE50914.toInt()
+        private const val COLOR_SCHEME_DARK = 2
     }
 }

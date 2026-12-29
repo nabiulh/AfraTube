@@ -1,27 +1,18 @@
-# AfraTube (Kotlin Native)
+# AfraTube (Kotlin • Titanium Browser)
 
 <p align="center">
   <img src="assets/afratube_icon_512.png" alt="AfraTube Icon" width="128" />
 </p>
 
-**AfraTube** হলো একটি পিওর **Kotlin** নেটিভ অ্যান্ড্রয়েড অ্যাপ যা কোনো অ্যাড্রেস বার বা উপরের বার ছাড়াই YouTube-কে একদম অরিজিনাল নেটিভ অ্যাপের মতো ফুলস্ক্রিন ডার্ক ইন্টারফেসে চালায়।
+**AfraTube** হলো একটি পিওর **Kotlin** অ্যান্ড্রয়েড অ্যাপ যা সরাসরি আপনার ফোনের **Titanium Browser** (`io.github.jqssun.helium`)-এর মাধ্যমে `https://m.youtube.com/` ওপেন করে—যাতে Titanium Browser-এ থাকা আপনার **সব এক্সটেনশন, ইউজারস্ক্রিপ্ট, লগইন ও কুকি** সরাসরি কাজ করে।
 
 ## Direct Download (APK)
 👉 **[Download Latest AfraTube.apk](https://github.com/nabiulh/AfraTube/releases/latest/download/AfraTube.apk)**
 
-## Features (v2.0)
-- **Zero Top Bar / URL Bar:** একদম অরিজিনাল নেটিভ অ্যাপের মতো ফুলস্ক্রিন ডার্ক ইন্টারফেস (`#0F0F0F`)
-- **Pure Kotlin Codebase:** `MainActivity.kt`, `PrefsManager.kt`, `UserScripts.kt`
-- **Native Splash Screen & Thin Progress Bar:** লোডিংয়ের সময় স্মুথ ডার্ক স্প্ল্যাশ ও চিকন লাল প্রগ্রেস বার
-- **Fullscreen Video:** অটো-ল্যান্ডস্কেপ ও ইমারসিভ মোড
-- **Picture-in-Picture (PiP):** Android 8+ এ মিনিমাইজ করলেই ভিডিও PiP-এ চলে
-- **Built-in Userscript / JS Engine:**
-  - *Ad-Skip & Ad Hider* (চালু/বন্ধ)
-  - *Hide Shorts* (চালু/বন্ধ)
-  - *Background Play Hook* (চালু/বন্ধ)
-  - *Desktop Mode* (চালু/বন্ধ)
-  - *Custom JavaScript Editor* (যেকোনো নিজস্ব স্ক্রিপ্ট সেভ করে চালানোর সুবিধা)
-- **Open in Titanium Browser:** প্রয়োজনে এক ট্যাপে বর্তমান ভিডিও **Titanium Browser**-এ খোলার অপশন
-- **Settings খোলার উপায়:** স্ক্রিনে **২ আঙুলে ট্যাপ** করুন অথবা হোম স্ক্রিনে **AfraTube আইকন লং-প্রেস** করুন
-- **Deep Links, Downloads & File Upload:** `youtube.com` / `youtu.be` লিংক সরাসরি AfraTube-এ খোলে
-- **Persistent Release Signing:** পুরোনো ভার্সন আনইনস্টল না করেই নতুন APK সরাসরি ওপর দিয়ে আপডেট করা যায়
+## Features (v3.0)
+- **Runs through Titanium Browser:** সব ব্রাউজার এক্সটেনশন ও ব্যাকগ্রাউন্ড স্ক্রিপ্ট সরাসরি কাজ করে
+- **2 Launch Modes:** *Custom Tab* (ডার্ক অ্যাপ-লাইক ভিউ, স্ক্রল করলে বার লুকায়) এবং *Full Browser Tab* (পূর্ণ এক্সটেনশন টুলবারসহ)
+- **App Shortcuts:** হোম স্ক্রিনে **AfraTube** আইকন লং-প্রেস করলে — *Full Tab (Ext)*, *Custom Tab*, *Settings*
+- **YouTube Deep Links:** `youtube.com` / `youtu.be` লিংক সরাসরি Titanium Browser-এ ফরওয়ার্ড করে
+- **Custom Package & URL Settings:** প্রয়োজনে ভিন্ন Titanium ভেরিয়েন্টের প্যাকেজ নেম বা URL বদলে নেওয়ার সুবিধা
+- **Stable Android 34 SDK & Persistent Signing:** ক্র্যাশ-মুক্ত ও পুরোনো ভার্সনের ওপর সরাসরি আপডেটযোগ্য
