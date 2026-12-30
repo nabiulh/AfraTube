@@ -72,8 +72,8 @@ jobs:
 
           rm -rf build && mkdir -p build/gen build/classes build/dex
 
-          VERSION_CODE="${GITHUB_RUN_NUMBER:-6}"
-          VERSION_NAME="5.0.${VERSION_CODE}"
+          VERSION_CODE="${GITHUB_RUN_NUMBER:-7}"
+          VERSION_NAME="5.1.${VERSION_CODE}"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
@@ -170,13 +170,16 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION_NAME }}
-          name: AfraTube v${{ env.VERSION_NAME }} (Kotlin • Titanium Browser)
+          name: AfraTube v${{ env.VERSION_NAME }} (Styled Titanium Bar)
           body: |
-            ## AfraTube v${{ env.VERSION_NAME }} (build ${{ env.VERSION_CODE }}) — Original Titanium Browser Launcher
-            - Opens `https://m.youtube.com/` directly through your phone's **Titanium Browser** (`io.github.jqssun.helium`) so **all original Titanium extensions (including Immersive Translate), userscripts, logins & cookies work**.
-            - Supports both **Custom Tab** (dark app-like view, URL bar auto-hides on scroll) and **Full Browser Tab** (full extension toolbar).
-            - Home screen long-press **App Shortcuts**: *Full Tab (Ext)*, *Custom Tab*, *Settings*.
-            - Forwards **YouTube deep links** (`youtube.com`, `youtu.be`) straight to Titanium Browser.
-            - Built with stable **Android 34 SDK** and **persistent release signing** — installs directly over any previous AfraTube version!
+            ## AfraTube v${{ env.VERSION_NAME }} (build ${{ env.VERSION_CODE }}) — Styled Custom Tab Bar + Titanium Browser Extensions
+            - **Runs through Titanium Browser** (`io.github.jqssun.helium`) so all extensions (including *Immersive Translate*) continue to work.
+            - **Redesigned Custom Tab Top Bar:**
+              - **6 branded dark color themes** (default: *Crimson Velvet*, plus *YouTube Crimson Red*, *OLED Black*, *Midnight Blue*, *Deep Purple*, *Emerald Dark*)
+              - Custom crisp **Back Arrow (`←`)** close button instead of plain `✕`
+              - Built-in **Settings/Theme icon button** right on the top bar
+              - Custom menu entries: *Full Tab (Extensions Toolbar)* & *AfraTube Theme & Settings*
+              - Auto-hide bar on scroll & optional title visibility toggle
+            - Persistent release signing — installs directly over previous AfraTube versions!
           files: build/AfraTube.apk
           make_latest: "true"
